@@ -173,7 +173,8 @@
   var copy = $('copy'), copyT;
   copy.addEventListener('click', function () {
     var done = function (ok) {
-      copy.textContent = ok ? 'Đã copy, dán vào nhóm chat nhé' : 'Trình duyệt không cho copy';
+      copy.textContent = ok ? 'Đã copy' : 'Chưa copy được';
+      $('live').textContent = ok ? 'Đã copy tổng kết, dán vào nhóm chat nhé' : 'Trình duyệt không cho copy';
       clearTimeout(copyT); copyT = setTimeout(function () { copy.textContent = 'Copy tổng kết'; }, 2400);
     };
     if (!navigator.clipboard) return done(false);

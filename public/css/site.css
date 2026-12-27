@@ -152,6 +152,7 @@ body { line-height: 1.6; letter-spacing: 0; }
 .chip.is-half .chip__state, .chip.is-half .chip__sum { color: var(--lime); }
 .chip.is-off .chip__name, .chip.is-off .chip__sum { color: #9dbdac; text-decoration: line-through; }
 .bill__foot { display: grid; grid-template-columns: auto 1fr; gap: 1.2rem; align-items: center; margin-top: 1.2rem; }
+#copy { width: 11.5rem; padding-inline: 0; } /* cố định: đổi nhãn không xô chữ bên cạnh */
 .bill__foot p { margin: 0; font-size: .86rem; line-height: 1.5; color: var(--sc-ink-soft); }
 
 /* ---------------------------------------------------------------- gộp nợ -- */
@@ -234,6 +235,7 @@ body { line-height: 1.6; letter-spacing: 0; }
   .cost .step { grid-row: 1 / span 2; grid-column: 2; }
   .chips { grid-template-columns: 1fr 1fr; }
   .bill__foot { grid-template-columns: 1fr; }
+  #copy { width: 100%; }
   .merge__grid { align-content: center; gap: 1.8rem; }
   .debt { padding: .6rem 1rem; } .debt-sum { padding: 1rem; }
   .host__copy { grid-row: 1; }
