@@ -30,4 +30,4 @@ npm run build   # đóng gói cảnh 3D ra public/js/scene.js
 
 Bản đang chạy: https://shuttle-club-landing.netlify.app
 
-Netlify đọc cấu hình ở `netlify.toml`. Đưa bản mới lên: `netlify deploy --prod`.
+Netlify đọc cấu hình ở `netlify.toml`. Mỗi lần push lên `main`, Netlify tự build và đưa bản mới lên.
