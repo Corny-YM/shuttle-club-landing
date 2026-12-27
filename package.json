@@ -1,0 +1,17 @@
+{
+  "name": "shuttle-club-landing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trang giới thiệu ShuttleClub",
+  "scripts": {
+    "build": "esbuild src/scene.js --bundle --minify --format=esm --target=es2021 --outfile=public/js/scene.js",
+    "dev": "esbuild src/scene.js --bundle --format=esm --outfile=public/js/scene.js --servedir=public --serve=127.0.0.1:4500",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource/be-vietnam-pro": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
