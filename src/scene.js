@@ -1,0 +1,336 @@
+// Sân cầu và quả cầu 3D, dựng hoàn toàn bằng code (không tải model).
+// Một WebGLRenderer dùng chung vẽ ra các canvas 2D: lớp sân nằm sau chữ và điện thoại,
+// lớp quả cầu nằm trước, nên quả cầu bay ngang qua mặt điện thoại được.
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Color, Fog, Vector3, Quaternion,
+  PlaneGeometry, SphereGeometry, CylinderGeometry, TorusGeometry, ShapeGeometry, Shape,
+  MeshBasicMaterial, MeshStandardMaterial, CanvasTexture, DoubleSide, SRGBColorSpace,
+  DirectionalLight, HemisphereLight, RepeatWrapping, NeutralToneMapping, CatmullRomCurve3,
+} from 'three';
+
+const COURT = { w: 6.1, l: 13.4, net: 1.55 };
+const HALL = '#06281a';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp01 = (n) => Math.min(1, Math.max(0, n));
+const ease = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+
+function paint(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function makeFloor() {
+  // 12 x 20 m, đúng tỉ lệ vạch sân cầu lông (vạch rộng 40 mm)
+  const W = 12, L = 20, S = 150;
+  const tex = paint(W * S, L * S, (g, w, h) => {
+    g.fillStyle = '#0b4a2e'; g.fillRect(0, 0, w, h);
+    const x = (m) => (m + W / 2) * S, z = (m) => (m + L / 2) * S;
+    g.fillStyle = '#16764a';
+    g.fillRect(x(-COURT.w / 2 - 0.35), z(-COURT.l / 2 - 0.5), (COURT.w + 0.7) * S, (COURT.l + 1) * S);
+    // Vân thảm
+    for (let i = 0; i < 26000; i++) {
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)';
+      g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+    }
+    g.fillStyle = '#f3faf5';
+    const t = 0.05;
+    const v = (m, a, b) => g.fillRect(x(m - t / 2), z(a), t * S, (b - a) * S);
+    const u = (m, a, b) => g.fillRect(x(a), z(m - t / 2), (b - a) * S, t * S);
+    const hw = COURT.w / 2, hl = COURT.l / 2;
+    [-hw, hw, -hw + 0.46, hw - 0.46].forEach((m) => v(m, -hl, hl));
+    [-hl, hl, -hl + 0.76, hl - 0.76, -1.98, 1.98].forEach((m) => u(m, -hw, hw));
+    v(0, -hl, -1.98); v(0, 1.98, hl);
+    // Quầng đèn trên thảm
+    const pool = g.createRadialGradient(w / 2, h * 0.52, 0, w / 2, h * 0.52, h * 0.5);
+    pool.addColorStop(0, 'rgba(214,255,206,.16)'); pool.addColorStop(0.5, 'rgba(6,40,26,.12)');
+    pool.addColorStop(1, 'rgba(6,40,26,.85)');
+    g.fillStyle = pool; g.fillRect(0, 0, w, h);
+  });
+  const m = new Mesh(new PlaneGeometry(W, L), new MeshBasicMaterial({ map: tex, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}
+
+function makeNet() {
+  const g = new Group();
+  const tex = paint(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.strokeStyle = 'rgba(222,240,230,.75)'; c.lineWidth = 9;
+    c.strokeRect(0, 0, 128, 128);
+  });
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.repeat.set(COURT.w / 0.06, 0.72 / 0.06);
+  const mesh = new Mesh(new PlaneGeometry(COURT.w, 0.72),
+    new MeshBasicMaterial({ map: tex, transparent: true, side: DoubleSide, opacity: 0.6, toneMapped: false }));
+  mesh.position.y = COURT.net - 0.38;
+  const tape = new Mesh(new PlaneGeometry(COURT.w, 0.075),
+    new MeshBasicMaterial({ color: '#f3faf5', side: DoubleSide, toneMapped: false }));
+  tape.position.set(0, COURT.net - 0.02, 0.004);
+  g.add(mesh, tape);
+  [-1, 1].forEach((s) => {
+    const post = new Mesh(new CylinderGeometry(0.024, 0.03, COURT.net, 16), new MeshBasicMaterial({ color: '#c4f3ab', toneMapped: false }));
+    post.position.set(s * (COURT.w / 2 + 0.03), COURT.net / 2, 0);
+    g.add(post);
+  });
+  return g;
+}
+
+function makeLamps() {
+  const g = new Group();
+  const tex = paint(256, 64, (c) => {
+    c.filter = 'blur(9px)'; c.fillStyle = '#e9ffe6'; c.fillRect(34, 24, 188, 16);
+  });
+  for (let r = 0; r < 4; r++) for (let s = -1; s <= 1; s += 2) {
+    const m = new Mesh(new PlaneGeometry(2.6, 0.65),
+      new MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.75 - r * 0.13, toneMapped: false, fog: false }));
+    m.position.set(s * 3.5, 5.3, -3 - r * 4);
+    g.add(m);
+  }
+  return g;
+}
+
+// Quả cầu: đế ở gốc toạ độ, lông vũ hướng +Y. 16 lông như cầu thật.
+function makeShuttle() {
+  const g = new Group();
+  const cork = new MeshStandardMaterial({ color: '#f7f4ea', roughness: 0.55 });
+  const dome = new Mesh(new SphereGeometry(0.155, 40, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), cork);
+  dome.position.y = 0.02;
+  const drum = new Mesh(new CylinderGeometry(0.152, 0.155, 0.13, 40), cork);
+  drum.position.y = 0.085;
+  const band = new Mesh(new CylinderGeometry(0.1575, 0.1575, 0.055, 40, 1, true), new MeshStandardMaterial({ color: '#0b6b3e', roughness: 0.5 }));
+  band.position.y = 0.12;
+  const cap = new Mesh(new CylinderGeometry(0.15, 0.152, 0.01, 40),
+    new MeshStandardMaterial({ color: '#f7f4ea', roughness: 0.6, emissive: '#efe9d6', emissiveIntensity: 0.35 }));
+  cap.position.y = 0.152;
+  g.add(dome, drum, band, cap);
+
+  const barb = paint(256, 512, (c, w, h) => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+    c.lineWidth = 1.5;
+    for (let y = -140; y < h + 140; y += 5) {
+      c.strokeStyle = `rgba(70,104,92,${0.09 + Math.random() * 0.13})`;
+      c.beginPath(); c.moveTo(w / 2, y + 60); c.lineTo(0, y - 30); c.stroke();
+      c.beginPath(); c.moveTo(w / 2, y + 60); c.lineTo(w, y - 30); c.stroke();
+    }
+    const s = c.createLinearGradient(0, 0, w, 0);
+    s.addColorStop(0, 'rgba(60,100,86,.20)'); s.addColorStop(0.45, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(60,100,86,.10)');
+    c.fillStyle = s; c.fillRect(0, 0, w, h);
+  });
+  const vane = new Shape();
+  vane.moveTo(-0.012, 0.36);
+  vane.bezierCurveTo(-0.075, 0.42, -0.088, 0.55, -0.098, 0.76);
+  vane.bezierCurveTo(-0.1, 0.86, -0.05, 0.9, 0.008, 0.905);
+  vane.bezierCurveTo(0.07, 0.9, 0.105, 0.85, 0.098, 0.74);
+  vane.bezierCurveTo(0.086, 0.55, 0.07, 0.42, 0.012, 0.36);
+  const vg = new ShapeGeometry(vane, 14);
+  const pos = vg.attributes.position, uv = vg.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i);
+    uv.setXY(i, (x + 0.105) / 0.21, (y - 0.36) / 0.55);
+    pos.setZ(i, -x * x * 2.4 + x * 0.16); // hơi cong và chồng mép lên nhau
+  }
+  vg.computeVertexNormals();
+  const vm = new MeshStandardMaterial({ map: barb, side: DoubleSide, roughness: 0.85, emissive: '#cfe6da', emissiveIntensity: 0.13 });
+  const sm = new MeshStandardMaterial({ color: '#f2ead2', roughness: 0.6 });
+  const shaft = new CylinderGeometry(0.0045, 0.0085, 0.78, 8);
+  for (let i = 0; i < 16; i++) {
+    const f = new Group();
+    const v = new Mesh(vg, vm);
+    const s = new Mesh(shaft, sm);
+    s.position.set(0, 0.45, 0.006);
+    f.add(v, s);
+    const arm = new Group();
+    f.position.set(0, 0.1, 0.118);
+    f.rotation.x = 0.29; // góc xoè
+    arm.add(f);
+    arm.rotation.y = (i / 16) * Math.PI * 2;
+    g.add(arm);
+  }
+  const thread = new MeshStandardMaterial({ color: '#eef6ef', roughness: 0.7 });
+  [[0.3, 0.178], [0.41, 0.211]].forEach(([y, r]) => {
+    const t = new Mesh(new TorusGeometry(r, 0.0075, 8, 64), thread);
+    t.rotation.x = Math.PI / 2; t.position.y = y;
+    g.add(t);
+  });
+  g.children.forEach((c) => { c.position.y -= 0.35; }); // xoay quanh giữa quả
+  const root = new Group();
+  root.add(g);
+  root.userData.body = g;
+  return root;
+}
+
+function makeShadow() {
+  const tex = paint(128, 128, (c) => {
+    const r = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    r.addColorStop(0, 'rgba(1,20,12,.85)'); r.addColorStop(1, 'rgba(1,20,12,0)');
+    c.fillStyle = r; c.fillRect(0, 0, 128, 128);
+  });
+  const m = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}
+
+let renderer;
+try {
+  renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+} catch { /* Không có WebGL: CSS giữ nền sân tĩnh */ }
+
+if (renderer) {
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const back = new Scene();
+  back.background = new Color(HALL);
+  back.fog = new Fog(HALL, 9, 24);
+  const net = makeNet();
+  back.add(makeFloor(), net, makeLamps());
+
+  const front = new Scene();
+  const shuttle = makeShuttle();
+  const shadow = makeShadow();
+  const key = new DirectionalLight('#ffffff', 2.6); key.position.set(-3, 6, 4);
+  const rim = new DirectionalLight('#c4f3ab', 1.5); rim.position.set(4, 2, -5);
+  front.add(shuttle, shadow, key, rim, new HemisphereLight('#f4fff6', '#1c7a4b', 1.15));
+
+  const UP = new Vector3(0, -1, 0); // đế cầu trỏ về -Y
+  const v = new Vector3(), q = new Quaternion(), spin = new Quaternion();
+
+  // Mốc bay theo khung hình: [x, y trong -1..1, khoảng cách tới camera], và hướng đế cầu
+  const HERO = {
+    wide: { pts: [[0.17, 0.42, 2.9], [0.3, 0.6, 3.8], [0.1, 0.66, 6], [-0.14, 0.5, 9], [-0.22, 0.2, 12]], len: 0.9 },
+    tall: { pts: [[0.66, -0.15, 4], [0.7, -0.04, 5], [0.3, 0.3, 7], [-0.1, 0.45, 9], [-0.3, 0.22, 12]], len: 0.9 },
+  };
+  const DIRS = [
+    [0, [-0.62, -0.72, 0.32]], [0.1, [-0.62, -0.72, 0.32]], [0.3, [0.25, 0.75, -0.6]],
+    [0.6, [-0.2, 0.1, -1]], [1, [-0.15, -0.85, -0.5]],
+  ].map(([t, d]) => [t, new Quaternion().setFromUnitVectors(UP, new Vector3(...d).normalize())]);
+
+  const dirAt = (p) => {
+    for (let i = 1; i < DIRS.length; i++) if (p <= DIRS[i][0]) {
+      const [a, qa] = DIRS[i - 1], [b, qb] = DIRS[i];
+      return q.copy(qa).slerp(qb, ease((p - a) / (b - a)));
+    }
+    return q.copy(DIRS[DIRS.length - 1][1]);
+  };
+
+  function heroPose(cam, p, intro) {
+    const cfg = cam.aspect < 0.9 ? HERO.tall : HERO.wide;
+    cam.fov = cam.aspect < 0.9 ? 52 : 38;
+    cam.position.set(-1.1, 1.75 + p * 0.35, 9.4 - p * 0.9);
+    cam.lookAt(0.2, 1.45, 0);
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const curve = cfg.curve ||= new CatmullRomCurve3(cfg.pts.map((a) => new Vector3(...a)));
+    const c = curve.getPoint(clamp01(p));
+    v.set(c.x, c.y + (1 - intro) * 1.6, 0.5).unproject(cam).sub(cam.position).normalize();
+    const fwd = new Vector3(); cam.getWorldDirection(fwd);
+    shuttle.position.copy(cam.position).addScaledVector(v, c.z / v.dot(fwd));
+    shuttle.scale.setScalar(cfg.len);
+    spin.setFromAxisAngle(new Vector3(0, 1, 0), p * 9 + (1 - intro) * 3);
+    shuttle.quaternion.copy(dirAt(p)).multiply(spin);
+    const h = Math.max(shuttle.position.y, 0);
+    shadow.position.set(shuttle.position.x, 0.01, shuttle.position.z);
+    shadow.scale.setScalar(0.7 + h * 0.25);
+    shadow.material.opacity = cam.aspect < 0.9 ? 0 : 0.75 / (1 + h * 0.5); // màn dọc: bóng sẽ rơi lên điện thoại
+  }
+
+  // Cú rơi cuối trang: chạm đúng vạch biên
+  function closePose(cam, p) {
+    const tall = cam.aspect < 0.9;
+    cam.fov = tall ? 50 : 36;
+    const line = new Vector3(COURT.w / 2, 0, COURT.l / 2 - 2.2);
+    cam.position.set(line.x - (tall ? 0.1 : 1.15), 2.7, line.z + 2.5);
+    cam.lookAt(line.x - (tall ? 0 : 1.15), tall ? 0 : 0.1, line.z + (tall ? 0.72 : -0.1));
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const t = clamp01(p / 0.62), drop = 1 - Math.pow(t, 1.5);
+    const settle = ease((p - 0.6) / 0.22);
+    const bounce = Math.sin(clamp01((p - 0.62) / 0.2) * Math.PI) * 0.16;
+    shuttle.scale.setScalar(0.85);
+    shuttle.position.set(line.x - 0.05 + drop * 0.5, 0.33 - settle * 0.08 + drop * (tall ? 0.95 : 1.25) + bounce, line.z - drop * 1.2);
+    const down = new Quaternion().setFromUnitVectors(UP, new Vector3(-0.1, -1, 0.15).normalize());
+    const lie = new Quaternion().setFromUnitVectors(UP, new Vector3(-0.72, -0.24, 0.62).normalize());
+    spin.setFromAxisAngle(new Vector3(0, 1, 0), t * 5);
+    shuttle.quaternion.copy(down).slerp(lie, settle).multiply(spin);
+    shadow.position.set(shuttle.position.x + 0.05, 0.01, line.z - drop * 1.2 + 0.05);
+    shadow.scale.setScalar(0.75 + drop * 1.1);
+    shadow.material.opacity = 0.9 - drop * 0.6;
+  }
+
+  const stages = [...document.querySelectorAll('[data-court]')].map((el) => ({
+    el,
+    act: el.closest('[data-sc-act]'),
+    pose: el.dataset.court === 'close' ? closePose : heroPose,
+    back: el.querySelector('[data-layer="court"]'),
+    front: el.querySelector('[data-layer="shuttle"]'),
+    cam: new PerspectiveCamera(38, 1, 0.1, 60),
+    last: null, visible: false, intro: reduce ? 1 : 0, start: 0,
+  }));
+
+  function size(s) {
+    const r = s.el.getBoundingClientRect();
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    s.w = Math.round(r.width * dpr); s.h = Math.round(r.height * dpr);
+    [s.back, s.front].forEach((c) => { c.width = s.w; c.height = s.h; });
+    s.cam.aspect = s.w / s.h;
+    s.last = null;
+  }
+
+  function blit(scene, s, canvas) {
+    renderer.render(scene, s.cam);
+    const g = canvas.getContext('2d');
+    g.clearRect(0, 0, s.w, s.h);
+    g.drawImage(renderer.domElement, 0, 0);
+  }
+
+  function progress(s) {
+    const r = s.act.getBoundingClientRect();
+    return clamp01(-r.top / Math.max(r.height - innerHeight, 1));
+  }
+
+  function draw(s, now) {
+    let p = progress(s);
+    if (reduce) p = s.pose === closePose ? 1 : 0;
+    if (s.pose === heroPose && s.intro < 1) {
+      s.start ||= now;
+      const t = clamp01((now - s.start) / 1100);
+      s.intro = 1 - Math.pow(1 - t, 4);
+    }
+    const id = p.toFixed(4) + s.intro.toFixed(3);
+    if (id === s.last) return;
+    s.last = id;
+    renderer.setSize(s.w, s.h, false);
+    s.pose(s.cam, p, s.intro);
+    net.visible = s.pose === heroPose;
+    blit(back, s, s.back);
+    blit(front, s, s.front);
+    s.el.classList.add('is-live');
+  }
+
+  let raf = 0;
+  const loop = (now) => {
+    raf = 0;
+    const live = stages.filter((s) => s.visible);
+    live.forEach((s) => draw(s, now));
+    if (live.length) raf = requestAnimationFrame(loop);
+  };
+  const wake = () => { raf ||= requestAnimationFrame(loop); };
+
+  stages.forEach(size);
+  const io = new IntersectionObserver((es) => {
+    es.forEach((e) => { stages.find((s) => s.el === e.target).visible = e.isIntersecting; });
+    wake();
+  }, { rootMargin: '10%' });
+  stages.forEach((s) => io.observe(s.el));
+
+  let lastW = innerWidth, t = 0;
+  addEventListener('resize', () => {
+    // Thanh địa chỉ di động co giãn chỉ đổi chiều cao: bỏ qua để không giật
+    if (innerWidth === lastW && matchMedia('(pointer: coarse)').matches) return;
+    lastW = innerWidth;
+    clearTimeout(t); t = setTimeout(() => { stages.forEach(size); wake(); }, 120);
+  });
+}
