@@ -9,7 +9,12 @@ import {
 } from 'three';
 
 const COURT = { w: 6.1, l: 13.4, net: 1.55 };
-const HALL = '#06281a';
+// Sân sáng đèn và sân đêm: đổi theo giao diện của trang
+const LOOKS = {
+  light: { hall: '#0a4a2d', edge: '10,74,45', floor: '#0e5a38', court: '#1f9560', line: '#ffffff', pool: 'rgba(226,255,214,.22)', lamp: 0.95, key: 2.8, sky: 1.3 },
+  dark: { hall: '#060d09', edge: '6,13,9', floor: '#081a11', court: '#0c3a25', line: '#c4f3ab', pool: 'rgba(196,243,171,.13)', lamp: 0.6, key: 1.9, sky: 0.7 },
+};
+const look = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
 const ease = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -24,20 +29,20 @@ function paint(w, h, draw) {
   return t;
 }
 
-function makeFloor() {
+function makeFloor(L0) {
   // 12 x 20 m, đúng tỉ lệ vạch sân cầu lông (vạch rộng 40 mm)
   const W = 12, L = 20, S = 150;
   const tex = paint(W * S, L * S, (g, w, h) => {
-    g.fillStyle = '#0b4a2e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = L0.floor; g.fillRect(0, 0, w, h);
     const x = (m) => (m + W / 2) * S, z = (m) => (m + L / 2) * S;
-    g.fillStyle = '#16764a';
+    g.fillStyle = L0.court;
     g.fillRect(x(-COURT.w / 2 - 0.35), z(-COURT.l / 2 - 0.5), (COURT.w + 0.7) * S, (COURT.l + 1) * S);
     // Vân thảm
     for (let i = 0; i < 26000; i++) {
       g.fillStyle = i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)';
       g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
     }
-    g.fillStyle = '#f3faf5';
+    g.fillStyle = L0.line;
     const t = 0.05;
     const v = (m, a, b) => g.fillRect(x(m - t / 2), z(a), t * S, (b - a) * S);
     const u = (m, a, b) => g.fillRect(x(a), z(m - t / 2), (b - a) * S, t * S);
@@ -47,8 +52,8 @@ function makeFloor() {
     v(0, -hl, -1.98); v(0, 1.98, hl);
     // Quầng đèn trên thảm
     const pool = g.createRadialGradient(w / 2, h * 0.52, 0, w / 2, h * 0.52, h * 0.5);
-    pool.addColorStop(0, 'rgba(214,255,206,.16)'); pool.addColorStop(0.5, 'rgba(6,40,26,.12)');
-    pool.addColorStop(1, 'rgba(6,40,26,.85)');
+    pool.addColorStop(0, L0.pool); pool.addColorStop(0.5, `rgba(${L0.edge},.1)`);
+    pool.addColorStop(1, `rgba(${L0.edge},.88)`);
     g.fillStyle = pool; g.fillRect(0, 0, w, h);
   });
   const m = new Mesh(new PlaneGeometry(W, L), new MeshBasicMaterial({ map: tex, toneMapped: false }));
@@ -185,17 +190,28 @@ if (renderer) {
   renderer.toneMappingExposure = 1.05;
 
   const back = new Scene();
-  back.background = new Color(HALL);
-  back.fog = new Fog(HALL, 9, 24);
-  const net = makeNet();
-  back.add(makeFloor(), net, makeLamps());
+  back.background = new Color();
+  back.fog = new Fog('#000', 9, 24);
+  const net = makeNet(), lamps = makeLamps(), floors = {};
+  back.add(net, lamps);
 
   const front = new Scene();
   const shuttle = makeShuttle();
   const shadow = makeShadow();
   const key = new DirectionalLight('#ffffff', 2.6); key.position.set(-3, 6, 4);
   const rim = new DirectionalLight('#c4f3ab', 1.5); rim.position.set(4, 2, -5);
-  front.add(shuttle, shadow, key, rim, new HemisphereLight('#f4fff6', '#1c7a4b', 1.15));
+  const sky = new HemisphereLight('#f4fff6', '#1c7a4b', 1.15);
+  front.add(shuttle, shadow, key, rim, sky);
+
+  function dress() {
+    const name = look(), L = LOOKS[name];
+    if (!floors[name]) { floors[name] = makeFloor(L); back.add(floors[name]); }
+    Object.entries(floors).forEach(([k, f]) => { f.visible = k === name; });
+    back.background.set(L.hall); back.fog.color.set(L.hall);
+    lamps.children.forEach((m, i) => { m.material.opacity = L.lamp - (i >> 1) * 0.13; });
+    key.intensity = L.key; sky.intensity = L.sky;
+  }
+  dress();
 
   const UP = new Vector3(0, -1, 0); // đế cầu trỏ về -Y
   const v = new Vector3(), q = new Quaternion(), spin = new Quaternion();
@@ -325,6 +341,11 @@ if (renderer) {
     wake();
   }, { rootMargin: '10%' });
   stages.forEach((s) => io.observe(s.el));
+
+  addEventListener('themechange', () => {
+    dress();
+    stages.forEach((s) => { s.last = null; if (s.visible) draw(s, performance.now()); });
+  });
 
   let lastW = innerWidth, t = 0;
   addEventListener('resize', () => {
