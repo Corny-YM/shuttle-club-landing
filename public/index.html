@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShuttleClub: chia tiền, điểm danh cho CLB cầu lông</title>
+<meta name="description" content="Web app miễn phí cho CLB cầu lông: mở buổi, điểm danh, tự chia tiền sân, cầu, nước và theo dõi ai đã trả bằng mã VietQR.">
+<meta name="theme-color" content="#06281a">
+<link rel="canonical" href="https://shuttle-club-landing.netlify.app/">
+<meta property="og:url" content="https://shuttle-club-landing.netlify.app/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:title" content="ShuttleClub: đánh xong, tiền cũng chia xong">
+<meta property="og:description" content="Web app miễn phí giúp CLB cầu lông mở buổi, điểm danh, chia tiền và thu tiền.">
+<meta property="og:image" content="https://shuttle-club-landing.netlify.app/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/archivo-vietnamese-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/scrollcraft.css">
+<link rel="stylesheet" href="css/site.css">
+<noscript><link rel="stylesheet" href="css/noscript.css"></noscript>
+<script src="js/scrollcraft.js" defer></script>
+<script src="js/split.js" defer></script>
+<script src="js/page.js" defer></script>
+<script src="js/scene.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#noi-dung">Tới nội dung chính</a>
+
+<header class="bar">
+  <a class="bar__brand" href="#top"><img src="img/icon.svg" width="32" height="32" alt="">ShuttleClub</a>
+  <nav class="status" aria-label="Một buổi chơi, theo trạng thái">
+    <ol>
+      <li><a href="#top">Đang mở đăng ký</a></li>
+      <li><a href="#cau-hoi">Đã chốt danh sách</a></li>
+      <li><a href="#chia-tien">Đã chốt tiền</a></li>
+      <li><a href="#gop-no">Đã thu đủ</a></li>
+    </ol>
+  </nav>
+  <p class="bar__now" id="status-now" aria-hidden="true">Đang mở đăng ký</p>
+  <a class="btn btn--sm" href="https://shuttle-club-kit.vercel.app">Mở ứng dụng</a>
+</header>
+
+<main id="noi-dung">
+
+  <section id="top" class="hero on-court" data-sc-act="pin" data-sc-span="2.3">
+    <div data-sc-stage>
+      <div class="court" data-court="hero">
+        <canvas data-layer="court" aria-hidden="true"></canvas>
+        <div class="shade"></div>
+        <div class="hero__phone">
+          <div class="phone"><img src="img/session-money.webp" width="640" height="1385" fetchpriority="high" alt="Màn hình Tiền từng người trong ShuttleClub: mỗi người một dòng, số tiền và trạng thái đã trả hay chưa trả"></div>
+        </div>
+        <canvas data-layer="shuttle" aria-hidden="true"></canvas>
+      </div>
+      <div class="hero__copy" data-sc-cue="0 0.6 0 0.45">
+        <h1 class="display display--hero">Đánh xong, tiền cũng chia xong.</h1>
+        <p class="lead">ShuttleClub lo phần tính tay sau mỗi buổi cầu lông: ai đi, hết bao nhiêu, mỗi người trả mấy đồng.</p>
+        <p class="hero__act"><a class="btn" href="https://shuttle-club-kit.vercel.app">Mở ứng dụng</a> <span>Miễn phí, không cần tải từ App Store</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="cau-hoi" class="asks" data-sc-act="pin" data-sc-span="3.2">
+    <div data-sc-stage>
+      <h2 class="sr">Những câu hỏi sau mỗi buổi chơi</h2>
+      <p class="ask ask--1" data-sc-cue="0 0.8 0 0.12">Hôm nay chốt mấy người?</p>
+      <p class="ask ask--2" data-sc-cue="0.1 0.8 0.2 0.14">Tám quả cầu hai lăm nghìn, vị chi là…</p>
+      <p class="ask ask--3" data-sc-cue="0.24 0.8 0.24 0.18">Thế Anh về sớm thì tính nửa nhé?</p>
+      <p class="ask ask--4" data-sc-cue="0.38 0.8 0.3 0.24">Nước ai trả trước đấy?</p>
+      <p class="ask ask--5" data-sc-cue="0.5 0.8 0.4 0.3">Cho xin lại số tài khoản.</p>
+      <p class="ask ask--end display" data-sc-cue="0.8 1 0.45 0">Thôi, để app tính.</p>
+    </div>
+  </section>
+
+  <section id="chia-tien" class="bill on-court" data-sc-act="flow">
+    <div class="wrap bill__grid">
+      <div class="bill__head">
+        <h2 class="display display--lg">Mỗi lông vũ là một người chơi.</h2>
+        <p class="body">Đây là một buổi trong dữ liệu mẫu của app: hai sân, tám quả cầu, một người chơi nửa buổi. Chạm vào lông vũ hoặc tên để đổi, tiền tính lại ngay.</p>
+      </div>
+
+      <div class="bill__wheel">
+        <svg id="wheel" viewBox="-385 -315 770 630" aria-hidden="true" focusable="false">
+          <defs>
+            <radialGradient id="cork" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe9dc"/></radialGradient>
+          </defs>
+          <g id="feathers"></g>
+          <circle r="118" class="hub__thread"/><circle r="104" class="hub__thread"/>
+          <circle r="92" class="hub__band"/>
+          <circle r="81" fill="url(#cork)"/>
+          <text id="hub-sum" class="hub__sum" text-anchor="middle" y="4">58.000đ</text>
+          <text id="hub-note" class="hub__note" text-anchor="middle" y="31">mỗi người</text>
+        </svg>
+      </div>
+
+      <div class="bill__desk">
+        <div class="costs">
+          <div class="cost" role="group" aria-label="Tiền sân">
+            <span class="cost__name">Sân <small>240.000đ một sân</small></span>
+            <span class="step"><button type="button" data-step="court" data-dir="-1" aria-label="Bớt một sân">−</button><output id="out-court">2 sân</output><button type="button" data-step="court" data-dir="1" aria-label="Thêm một sân">+</button></span>
+            <span class="cost__sum sc-nums" id="sum-court">480.000đ</span>
+          </div>
+          <div class="cost" role="group" aria-label="Tiền cầu">
+            <span class="cost__name">Cầu <small>25.000đ một quả</small></span>
+            <span class="step"><button type="button" data-step="shuttle" data-dir="-1" aria-label="Bớt một quả cầu">−</button><output id="out-shuttle">8 quả</output><button type="button" data-step="shuttle" data-dir="1" aria-label="Thêm một quả cầu">+</button></span>
+            <span class="cost__sum sc-nums" id="sum-shuttle">200.000đ</span>
+          </div>
+          <div class="cost" role="group" aria-label="Tiền nước">
+            <span class="cost__name">Nước <small>cả buổi</small></span>
+            <span class="step"><button type="button" data-step="water" data-dir="-1" aria-label="Bớt 10.000đ tiền nước">−</button><output id="out-water">100.000đ</output><button type="button" data-step="water" data-dir="1" aria-label="Thêm 10.000đ tiền nước">+</button></span>
+            <span class="cost__sum sc-nums" id="sum-water">100.000đ</span>
+          </div>
+          <div class="cost cost--total" role="group" aria-label="Số người và tổng chi phí">
+            <span class="cost__name">Tổng chi phí</span>
+            <span class="step"><button type="button" data-step="people" data-dir="-1" aria-label="Bớt một người">−</button><output id="out-people">14 người</output><button type="button" data-step="people" data-dir="1" aria-label="Thêm một người">+</button></span>
+            <span class="cost__sum sc-nums" id="total">780.000đ</span>
+          </div>
+        </div>
+        <ul class="chips" id="players"></ul>
+        <div class="bill__foot">
+          <button type="button" class="btn btn--line" id="copy">Copy tổng kết</button>
+          <p>Làm tròn lên 1.000đ. Trong app còn có người ứng tiền, khách đi cùng, mức giá cố định và hoá đơn ăn uống riêng.</p>
+        </div>
+        <p class="sr" id="live" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="gop-no" class="merge" data-sc-act="pin" data-sc-span="2.6">
+    <div data-sc-stage>
+      <div class="wrap merge__grid">
+        <div class="merge__copy">
+          <h2 class="display display--lg">Nợ bốn buổi, chuyển một lần.</h2>
+          <p class="body">Các buổi cùng người nhận được gộp thành một khoản. App tạo mã VietQR đã điền sẵn số tiền và nội dung, bạn quét bằng app ngân hàng của mình.</p>
+        </div>
+        <div class="merge__book">
+          <ul>
+            <li class="debt" data-v="282000"><span>T5 17/12<b>Nhà hàng Hương Sen</b></span><em class="sc-nums">282.000đ</em></li>
+            <li class="debt" data-v="78000"><span>CN 13/12<b>Sân Kim Liên</b></span><em class="sc-nums">78.000đ</em></li>
+            <li class="debt" data-v="72000"><span>CN 06/12<b>Sân cầu lông Hoàng Mai</b></span><em class="sc-nums">72.000đ</em></li>
+            <li class="debt" data-v="75000"><span>CN 29/11<b>Cung thể thao Quần Ngựa</b></span><em class="sc-nums">75.000đ</em></li>
+          </ul>
+          <p class="debt-sum"><span>Cần chuyển</span><strong class="sc-nums" id="debt-total">507.000đ</strong></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="host" data-sc-act="flow">
+    <div class="wrap host__grid">
+      <figure class="host__shot" data-sc-reveal="up" data-sc-reveal-at="0.12 0.42">
+        <img src="img/debts-collect.webp" width="640" height="1385" loading="lazy" alt="Màn hình Công nợ của host: khoản chờ duyệt với nút Xác nhận và Từ chối">
+      </figure>
+      <div class="host__copy">
+        <h2 class="display display--md">Host chỉ còn việc bấm Xác nhận.</h2>
+        <p class="body">Thành viên gửi ảnh chuyển khoản, host kiểm tra tiền về rồi duyệt. Ai còn nợ, nợ buổi nào, đều nằm trên một trang.</p>
+        <p class="body">Chuyển thiếu thì phần còn lại vẫn ghi nợ. Chuyển dư thì trừ vào lần sau.</p>
+        <p class="promise">ShuttleClub không giữ tiền và không kết nối ngân hàng. Tiền đi thẳng từ người trả tới người nhận.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="more" data-sc-act="pan" data-sc-span="4.6">
+    <div data-sc-stage>
+      <div class="rail" data-sc-pan="0.02">
+        <div class="rail__lead">
+          <h2 class="display display--lg">Và cả những việc quanh sân.</h2>
+          <p>Một CLB không chỉ có tiền sân. Mấy thứ hay nằm rải rác trong nhóm chat và sổ tay, app gom về một chỗ.</p>
+        </div>
+        <article class="item"><div class="item__shot"><img src="img/session-tabs.webp" width="640" height="1385" loading="lazy" alt="Hoá đơn ăn sau trận chia theo món"></div><h3>Ăn sau trận</h3><p>Hoá đơn riêng, ai dùng món nào trả món đó. Người chỉ đi ăn vẫn thêm được.</p></article>
+        <article class="item"><div class="item__shot"><img src="img/shuttle-stock.webp" width="640" height="1385" loading="lazy" alt="Kho cầu với số quả còn lại của từng loại"></div><h3>Kho cầu</h3><p>Chốt tiền buổi nào, kho tự trừ số quả buổi đó.</p></article>
+        <article class="item"><div class="item__shot"><img src="img/club-ranking.webp" width="640" height="1385" loading="lazy" alt="Bảng xếp hạng chuyên cần của thành viên"></div><h3>Xếp hạng</h3><p>Chuyên cần và điểm Elo đánh đôi của từng thành viên.</p></article>
+        <article class="item"><div class="item__shot"><img src="img/club-stats.webp" width="640" height="1385" loading="lazy" alt="Biểu đồ chi phí của CLB theo tháng"></div><h3>Thống kê</h3><p>Chi phí theo tháng, số người mỗi buổi, xuất ra Excel.</p></article>
+        <article class="item"><div class="item__shot"><img src="img/chat-room.webp" width="640" height="1385" loading="lazy" alt="Phòng trò chuyện của CLB"></div><h3>Trò chuyện</h3><p>Phòng chat theo CLB, kèm thông báo khi có buổi mới.</p></article>
+        <article class="item"><div class="item__shot"><img src="img/clubs-discover.webp" width="640" height="1385" loading="lazy" alt="Danh sách CLB công khai để xin tham gia"></div><h3>Khám phá CLB</h3><p>Tìm CLB công khai rồi gửi yêu cầu xin vào.</p></article>
+        <div class="rail__end"><p>Chơi cố định mỗi tuần? Lưu <strong>lịch lặp</strong>, mỗi sáng app tự tạo buổi cho 7 ngày tới.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq">
+    <div class="wrap faq__grid">
+      <h2 class="display display--md">Hỏi nhanh trước khi vào sân</h2>
+      <div class="faq__list">
+        <details open><summary>App có mất phí không?</summary><p>Không. ShuttleClub miễn phí.</p></details>
+        <details><summary>Cài trên điện thoại thế nào?</summary><p>Mở trang bằng trình duyệt rồi chọn Thêm vào màn hình chính, từ đó dùng như một app. Không cần App Store hay CH Play.</p></details>
+        <details><summary>Tôi chỉ chơi nửa buổi, có phải trả đủ không?</summary><p>Host đặt hệ số chơi 0,5 cho bạn, app tự tính nửa phần.</p></details>
+        <details><summary>Chốt tiền rồi mới nhớ ra thiếu tiền cầu?</summary><p>Vẫn sửa được. Khoản đã trả giữ nguyên, app ghi thêm khoản điều chỉnh và báo cho người bị đổi số tiền.</p></details>
+        <details><summary>Đăng nhập bằng gì?</summary><p>Google, GitHub hoặc email. Giao diện có tiếng Việt và tiếng Anh.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="close on-court" data-sc-act="pin" data-sc-span="1.9">
+    <div data-sc-stage>
+      <div class="court" data-court="close">
+        <canvas data-layer="court" aria-hidden="true"></canvas>
+        <div class="shade"></div>
+        <canvas data-layer="shuttle" aria-hidden="true"></canvas>
+      </div>
+      <div class="close__copy">
+        <h2 class="display display--lg">Buổi tới, khỏi ngồi cộng.</h2>
+        <p class="lead">Tạo CLB, gửi link mời vào nhóm, phần tính toán để app lo.</p>
+        <p class="hero__act"><a class="btn" href="https://shuttle-club-kit.vercel.app">Mở ứng dụng</a> <a class="link" href="https://shuttle-club-docs-steel.vercel.app">Xem hướng dẫn sử dụng</a></p>
+      </div>
+      <footer class="foot">ShuttleClub. Ảnh màn hình chụp với dữ liệu mẫu.</footer>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

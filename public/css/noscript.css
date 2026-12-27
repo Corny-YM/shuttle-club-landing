@@ -1,0 +1,4 @@
+/* Không có JavaScript: hiện hết nội dung, bỏ ghim */
+[data-sc-cue], .ask { opacity: 1 !important; position: static !important; }
+.asks [data-sc-stage] { display: grid; gap: 1.5rem; }
+.rail { overflow-x: auto; }
