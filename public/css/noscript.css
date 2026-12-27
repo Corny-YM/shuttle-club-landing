@@ -1,4 +1,18 @@
 /* Không có JavaScript: hiện hết nội dung, bỏ ghim */
-[data-sc-cue], .ask { opacity: 1 !important; position: static !important; }
-.asks [data-sc-stage] { display: grid; gap: 1.5rem; }
-.rail { overflow-x: auto; }
+[data-sc-cue] { opacity: 1 !important; }
+.hero [data-sc-stage], .close [data-sc-stage] { position: relative; height: 100vh; overflow: hidden; }
+.theme, .menu-btn, .bill__wheel, .costs button { display: none; }
+.day__stage { min-height: 46rem; }
+.steps li > div { grid-template-rows: 1fr; }
+.steps p { opacity: 1; }
+.screen:first-child { opacity: 1; transform: none; }
+.case { width: 100%; }
+.slip { position: static; visibility: visible; opacity: 1; transform: none; margin-block: 1rem 2rem; }
+.more [data-sc-stage] { overflow-x: auto; }
+.rail { display: flex; padding-block: 6rem 4rem; }
+@media (max-width: 860px) {
+  .steps { display: block; }
+  .steps button { display: none; }
+  .steps li > div { display: block !important; margin-bottom: 1rem; }
+  .slip { display: block; }
+}
