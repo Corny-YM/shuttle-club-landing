@@ -4,6 +4,8 @@
   var root = document.documentElement;
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) document.querySelectorAll('.hero, .merge, .more, .close').forEach(function (a) { a.setAttribute('data-sc-span', '1.2'); });
+  // Màn hẹp: quãng cuộn dài hơn để đà vuốt từ phần trên không trôi quá bước đầu
+  if (matchMedia('(max-width: 860px)').matches) document.querySelector('.day').setAttribute('data-sc-span', '5');
   ScrollCraft.mount(document.body);
 
   var $ = function (s) { return document.querySelector(s); };
@@ -51,13 +53,40 @@
     });
     screens.forEach(function (s, k) { s.classList.toggle('is-on', k === i); s.classList.toggle('is-past', k < i); });
   }
+  function goStep(i, behavior) {
+    var room = day.offsetHeight - day.querySelector('[data-sc-stage]').offsetHeight;
+    scrollTo({ top: day.getBoundingClientRect().top + scrollY + room * (i + 0.5) / steps.length, behavior: behavior });
+    setStep(i);
+  }
   steps.forEach(function (s, i) {
-    s.firstElementChild.addEventListener('click', function () {
-      var room = day.offsetHeight - innerHeight;
-      scrollTo({ top: day.getBoundingClientRect().top + scrollY + room * (i + 0.5) / steps.length, behavior: 'instant' });
-      setStep(i);
-    });
+    s.firstElementChild.addEventListener('click', function () { goStep(i, 'instant'); });
   });
+
+  /* Màn cảm ứng hẹp: mỗi lần vuốt đổi đúng một bước, mạnh hay nhẹ cũng vậy.
+     Ở bước đầu vuốt xuống hoặc bước cuối vuốt lên thì trả về cuộn thường để ra khỏi phần này. */
+  var narrow = matchMedia('(max-width: 860px) and (pointer: coarse)'), swipe = null, held = 0;
+  function pinned() { var r = day.getBoundingClientRect(); return r.top <= 0 && r.bottom >= innerHeight; }
+  day.addEventListener('touchstart', function (e) {
+    swipe = narrow.matches && e.touches.length === 1 && pinned() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, mode: '' } : null;
+  }, { passive: true });
+  day.addEventListener('touchmove', function (e) {
+    if (!swipe) return;
+    if (e.touches.length > 1) { swipe = null; return; }
+    var dy = swipe.y - e.touches[0].clientY, dx = swipe.x - e.touches[0].clientX, dir = dy > 0 ? 1 : -1;
+    if (!swipe.mode) {
+      if (!dy && !dx) return;
+      if (Math.abs(dx) > Math.abs(dy) || !e.cancelable) { swipe = null; return; }
+      if (!steps[step + dir]) { root.style.scrollSnapType = 'none'; swipe = null; return; }
+      swipe.mode = 'hold';
+    }
+    e.preventDefault();
+    if (swipe.mode === 'hold' && Math.abs(dy) > 18) {
+      swipe.mode = 'done';
+      if (!steps[step + dir]) return;
+      held = performance.now() + 700; // trong lúc trượt tới nơi, vị trí cuộn không được đổi bước
+      goStep(step + dir, reduce ? 'instant' : 'smooth');
+    }
+  }, { passive: false });
 
   /* --- ca khó --- */
   var cases = all('.case');
@@ -90,7 +119,8 @@
       here = cur;
     }
     var d = day.getBoundingClientRect();
-    if (d.bottom > -vh && d.top < vh * 2) setStep(Math.min(5, Math.floor(clamp01(-d.top / Math.max(d.height - vh, 1)) * 6)));
+    if (root.style.scrollSnapType && (d.top > vh * 0.5 || d.bottom < vh * 0.5)) root.style.scrollSnapType = '';
+    if (performance.now() > held && d.bottom > -vh && d.top < vh * 2) setStep(Math.min(5, Math.floor(clamp01(-d.top / Math.max(d.height - vh, 1)) * 6)));
 
     var r = merge.getBoundingClientRect();
     if (r.bottom < -vh || r.top > vh * 2) return;
