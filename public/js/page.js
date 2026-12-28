@@ -6,7 +6,7 @@
   if (reduce) document.querySelectorAll('.hero, .merge, .more, .close').forEach(function (a) { a.setAttribute('data-sc-span', '1.2'); });
   // Màn hẹp: quãng cuộn dài hơn để đà vuốt từ phần trên không trôi quá bước đầu
   if (matchMedia('(max-width: 860px)').matches) document.querySelector('.day').setAttribute('data-sc-span', '5');
-  ScrollCraft.mount(document.body);
+  var craft = ScrollCraft.mount(document.body);
 
   var $ = function (s) { return document.querySelector(s); };
   var all = function (s, el) { return [].slice.call((el || document).querySelectorAll(s)); };
@@ -119,6 +119,31 @@
   }
   cases.forEach(function (c, i) { c.firstElementChild.addEventListener('click', function () { openCase(i); }); });
   openCase(0, true);
+
+  /* --- dải tính năng: lướt êm theo cuộn ---
+     Engine chỉ dời dải khi có sự kiện cuộn, iOS báo không đều nên dải khựng. Ở đây mỗi khung hình đều tiến một phần. */
+  var pan = craft && craft.acts.filter(function (a) { return a.rail; })[0];
+  if (pan && !reduce) {
+    var rail = pan.rail, extra = 1 + (pan.railExtra || 0), over = 0, cur = null, at = 0, gliding = false;
+    pan.rail = null;
+    var glide = function (now) {
+      var r = pan.el.getBoundingClientRect(), vh = innerHeight;
+      var to = clamp01(-r.top / Math.max(r.height - vh, 1)) * over;
+      if (cur === null || r.top > vh || r.bottom < 0) cur = to;
+      else cur += (to - cur) * (1 - Math.exp(-Math.min(now - at, 100) / 90));
+      at = now;
+      if (Math.abs(to - cur) < 0.2) cur = to;
+      rail.style.transform = 'translate3d(' + (-cur).toFixed(2) + 'px,0,0)';
+      gliding = cur !== to;
+      if (gliding) requestAnimationFrame(glide);
+    };
+    var wakeRail = function () { if (!gliding) { gliding = true; at = performance.now(); requestAnimationFrame(glide); } };
+    var measureRail = function () { over = Math.max(rail.scrollWidth - innerWidth, 0) * extra; wakeRail(); };
+    addEventListener('scroll', wakeRail, { passive: true });
+    addEventListener('resize', measureRail);
+    document.fonts.ready.then(measureRail);
+    measureRail();
+  }
 
   /* --- gộp nợ: từng khoản trượt vào tổng, tổng cộng dồn đúng số --- */
   var merge = $('#gop-no'), rows = all('.debt', merge), sumRow = $('.debt-sum'), sumEl = $('#debt-total'), book = $('.merge__book');
