@@ -335,6 +335,7 @@ if (court && bird) {
   const stages = [...document.querySelectorAll('[data-court]')].map((el) => ({
     el,
     act: el.closest('[data-sc-act]'),
+    phone: el.parentElement.querySelector('.hero__phone'),
     pose: el.dataset.court === 'close' ? closePose : heroPose,
     back: el.querySelector('[data-layer="court"]'),
     front: el.querySelector('[data-layer="shuttle"]'),
@@ -404,6 +405,8 @@ if (court && bird) {
       p = Math.abs(p - next) < 0.0005 ? p : next;
     }
     s.p = p; s.at = now;
+    // Hình điện thoại lướt cùng nhịp với quả cầu
+    if (s.phone && !reduce) s.phone.style.setProperty('--sc-p', p.toFixed(4));
     if (s.pose === heroPose && s.intro < 1) {
       s.start ||= now;
       const t = clamp01((now - s.start) / 1100);
