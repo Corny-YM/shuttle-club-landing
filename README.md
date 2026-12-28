@@ -20,6 +20,7 @@ npm run build   # đóng gói cảnh 3D ra public/js/scene.js
 | `public/index.html` | Toàn bộ nội dung trang |
 | `public/css/site.css` | Giao diện sáng và tối, màu lấy từ logo app |
 | `public/img/*-light.webp`, `*-dark.webp` | Ảnh màn hình app cho từng giao diện |
+| `public/img/og-card.jpg` | Ảnh thẻ xem trước khi gửi link qua Messenger, Zalo (1200×630, nền lấy từ ảnh bìa `neon-shuttle` của app) |
 | `public/js/split.js` | Bảng chia tiền: hệ số 1 / 0,5 / 0, làm tròn lên 1.000đ như trong app |
 | `public/js/page.js` | Các bước của một buổi, ca khó, màn gộp nợ, nút sáng / tối |
 | `public/js/theme.js` | Chọn giao diện sáng / tối trước khi trang vẽ |
