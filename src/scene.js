@@ -6,7 +6,7 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Color, Fog, Vector3, Quaternion,
   PlaneGeometry, SphereGeometry, CylinderGeometry, TorusGeometry, ShapeGeometry, Shape,
   MeshBasicMaterial, MeshStandardMaterial, CanvasTexture, DoubleSide, SRGBColorSpace,
-  DirectionalLight, HemisphereLight, RepeatWrapping, NeutralToneMapping, CatmullRomCurve3,
+  DirectionalLight, HemisphereLight, RepeatWrapping, NeutralToneMapping,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -240,44 +240,53 @@ if (court && bird) {
   dress();
 
   const UP = new Vector3(0, -1, 0); // đế cầu trỏ về -Y
-  const v = new Vector3(), q = new Quaternion(), spin = new Quaternion();
+  const v = new Vector3(), spin = new Quaternion();
 
-  // Mốc bay theo khung hình: [x, y trong -1..1, khoảng cách tới camera], và hướng đế cầu
+  // Quả cầu ở màn đầu: chỗ lơ lửng [x, y trong -1..1, khoảng cách tới camera] và chỗ rơi trên màn hình
   const HERO = {
-    wide: { pts: [[0.17, 0.42, 2.9], [0.3, 0.6, 3.8], [0.1, 0.66, 6], [-0.14, 0.5, 9], [-0.22, 0.2, 12]], len: 0.9 },
-    tall: { pts: [[0.66, -0.15, 4], [0.7, -0.04, 5], [0.3, 0.3, 7], [-0.1, 0.45, 9], [-0.3, 0.22, 12]], len: 0.9 },
+    wide: { from: [0.17, 0.42, 2.9], land: [0.17, -0.62] },
+    tall: { from: [0.66, -0.15, 4], land: [0.68, -0.5] },
   };
-  const DIRS = [
-    [0, [-0.62, -0.72, 0.32]], [0.1, [-0.62, -0.72, 0.32]], [0.3, [0.25, 0.75, -0.6]],
-    [0.6, [-0.2, 0.1, -1]], [1, [-0.15, -0.85, -0.5]],
-  ].map(([t, d]) => [t, new Quaternion().setFromUnitVectors(UP, new Vector3(...d).normalize())]);
+  const LAND = 0.8; // chạm sân ở 80% quãng cuộn, phần còn lại để nằm yên
+  const AXIS = new Vector3(0, 1, 0);
+  const facing = (...d) => new Quaternion().setFromUnitVectors(UP, new Vector3(...d).normalize());
+  const HOVER = facing(-0.62, -0.72, 0.32), FALL = facing(0, -1, 0), REST = facing(-0.72, -0.24, 0.62);
 
-  const dirAt = (p) => {
-    for (let i = 1; i < DIRS.length; i++) if (p <= DIRS[i][0]) {
-      const [a, qa] = DIRS[i - 1], [b, qb] = DIRS[i];
-      return q.copy(qa).slerp(qb, ease((p - a) / (b - a)));
-    }
-    return q.copy(DIRS[DIRS.length - 1][1]);
-  };
-
-  function heroPose(cam, p, intro) {
-    const cfg = cam.aspect < 0.9 ? HERO.tall : HERO.wide;
+  function heroCam(cam, p) {
     cam.fov = cam.aspect < 0.9 ? 52 : 38;
     cam.position.set(-1.1, 1.75 + p * 0.35, 9.4 - p * 0.9);
     cam.lookAt(0.2, 1.45, 0);
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const curve = cfg.curve ||= new CatmullRomCurve3(cfg.pts.map((a) => new Vector3(...a)));
-    const c = curve.getPoint(clamp01(p));
-    v.set(c.x, c.y + (1 - intro) * 1.6, 0.5).unproject(cam).sub(cam.position).normalize();
-    const fwd = new Vector3(); cam.getWorldDirection(fwd);
-    shuttle.position.copy(cam.position).addScaledVector(v, c.z / v.dot(fwd));
-    shuttle.scale.setScalar(cfg.len);
-    spin.setFromAxisAngle(new Vector3(0, 1, 0), p * 9 + (1 - intro) * 3);
-    shuttle.quaternion.copy(dirAt(p)).multiply(spin);
-    const h = Math.max(shuttle.position.y, 0);
+  }
+
+  // Hai đầu đường rơi trong không gian: một đoạn thẳng, nên trên màn hình cũng rơi thẳng
+  function heroPath(cam) {
+    if (cam.userData.aspect === cam.aspect) return cam.userData;
+    const { from, land } = cam.aspect < 0.9 ? HERO.tall : HERO.wide;
+    const ray = (x, y) => new Vector3(x, y, 0.5).unproject(cam).sub(cam.position).normalize();
+    heroCam(cam, 0);
+    const a = ray(from[0], from[1]);
+    const start = cam.position.clone().addScaledVector(a, from[2] / a.dot(cam.getWorldDirection(new Vector3())));
+    heroCam(cam, LAND);
+    const b = ray(...land);
+    const end = cam.position.clone().addScaledVector(b, (0.26 - cam.position.y) / b.y);
+    return Object.assign(cam.userData, { aspect: cam.aspect, start, end });
+  }
+
+  function heroPose(cam, p, intro) {
+    const { start, end } = heroPath(cam);
+    heroCam(cam, p);
+    const t = clamp01(p / LAND), settle = ease((p - LAND + 0.04) / 0.18);
+    const bounce = Math.sin(clamp01((p - LAND) / 0.16) * Math.PI) * 0.1;
+    shuttle.position.lerpVectors(start, end, Math.pow(t, 1.25));
+    shuttle.position.y += bounce + (1 - intro) * 1.6;
+    shuttle.scale.setScalar(0.9);
+    spin.setFromAxisAngle(AXIS, t * 6 + (1 - intro) * 3);
+    shuttle.quaternion.copy(HOVER).slerp(FALL, ease(t / 0.35)).slerp(REST, settle).multiply(spin);
+    const h = Math.max(shuttle.position.y - 0.26, 0);
     shadow.position.set(shuttle.position.x, 0.01, shuttle.position.z);
-    shadow.scale.setScalar(0.7 + h * 0.25);
-    shadow.material.opacity = cam.aspect < 0.9 ? 0 : 0.75 / (1 + h * 0.5); // màn dọc: điện thoại che mất chỗ bóng rơi
+    shadow.scale.setScalar(0.8 + h * 0.4);
+    shadow.material.opacity = 0.85 / (1 + h * 1.2);
   }
 
   // Cú rơi cuối trang: chạm đúng vạch biên
