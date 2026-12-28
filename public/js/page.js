@@ -39,6 +39,17 @@
   var menu = $('#menu');
   menu.addEventListener('click', function (e) { if (e.target.closest('a')) menu.hidePopover(); });
 
+  /* --- ảnh màn hình: tải trước khi tới nơi, chỉ tải ảnh của giao diện đang dùng --- */
+  var near = new Set();
+  function warm(el) {
+    all('img[loading="lazy"]', el).forEach(function (img) { if (getComputedStyle(img).display !== 'none') { img.loading = 'eager'; if (img.decode) img.decode().catch(function () {}); } });
+  }
+  var ahead = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { near.add(e.target); warm(e.target); ahead.unobserve(e.target); } });
+  }, { rootMargin: '250% 0px' });
+  all('.hero, .day, .roles, .more').forEach(function (s) { ahead.observe(s); });
+  addEventListener('themechange', function () { near.forEach(warm); });
+
   /* --- mục đang đọc trên thanh đầu trang --- */
   var links = all('.nav a').map(function (a) { return { a: a, t: $(a.getAttribute('href')) }; }), here = null;
 
@@ -66,6 +77,15 @@
      Ở bước đầu vuốt xuống hoặc bước cuối vuốt lên thì trả về cuộn thường để ra khỏi phần này. */
   var narrow = matchMedia('(max-width: 860px) and (pointer: coarse)'), swipe = null, held = 0;
   function pinned() { var r = day.getBoundingClientRect(); return r.top <= 0 && r.bottom >= innerHeight; }
+  // Điểm dừng chỉ bật khi đang vuốt về phía phần này; vuốt ra xa thì tắt, kẻo bị kéo ngược lại
+  var from = null;
+  addEventListener('touchstart', function (e) { from = narrow.matches && !pinned() ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener('touchmove', function (e) {
+    if (from === null || e.touches[0].clientY === from) return;
+    var down = e.touches[0].clientY < from;
+    root.style.scrollSnapType = down === (day.getBoundingClientRect().top > 0) ? 'y proximity' : 'none';
+    from = null;
+  }, { passive: true });
   day.addEventListener('touchstart', function (e) {
     swipe = narrow.matches && e.touches.length === 1 && pinned() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, mode: '' } : null;
   }, { passive: true });
@@ -102,7 +122,7 @@
 
   /* --- gộp nợ: từng khoản trượt vào tổng, tổng cộng dồn đúng số --- */
   var merge = $('#gop-no'), rows = all('.debt', merge), sumRow = $('.debt-sum'), sumEl = $('#debt-total'), book = $('.merge__book');
-  var values = rows.map(function (r) { return +r.dataset.v; }), last = -1, dist = [];
+  var slim = matchMedia('(max-width: 860px)'), values = rows.map(function (r) { return +r.dataset.v; }), last = -1, dist = [];
   function measure() {
     book.style.transform = ''; rows.forEach(function (r) { r.style.transform = ''; });
     var s = sumRow.getBoundingClientRect();
@@ -119,7 +139,6 @@
       here = cur;
     }
     var d = day.getBoundingClientRect();
-    if (root.style.scrollSnapType && (d.top > vh * 0.5 || d.bottom < vh * 0.5)) root.style.scrollSnapType = '';
     if (performance.now() > held && d.bottom > -vh && d.top < vh * 2) setStep(Math.min(5, Math.floor(clamp01(-d.top / Math.max(d.height - vh, 1)) * 6)));
 
     var r = merge.getBoundingClientRect();
@@ -128,11 +147,17 @@
     rows.forEach(function (row, i) {
       var t = smooth((p - 0.1 - i * 0.15) / 0.22);
       if (t > 0.9) sum += values[i];
+      row.classList.toggle('is-in', t > 0.9);
       if (reduce) return;
+      if (slim.matches) { // màn hẹp: khoản đã gộp mờ đi tại chỗ, không để trống nửa màn hình
+        row.style.transform = 'scale(' + (1 - 0.03 * t).toFixed(3) + ')'; row.style.opacity = (1 - 0.5 * t).toFixed(3);
+        return;
+      }
       row.style.transform = 'translate3d(0,' + (dist[i] * t).toFixed(1) + 'px,0) scale(' + (1 - 0.06 * t).toFixed(3) + ')';
       row.style.opacity = t < 0.75 ? 1 : (1 - (t - 0.75) / 0.25).toFixed(3);
     });
-    if (!reduce) book.style.transform = 'translate3d(0,' + (-dist[0] / 2 * smooth((p - 0.2) / 0.62)).toFixed(1) + 'px,0)';
+    if (slim.matches) book.style.transform = '';
+    else if (!reduce) book.style.transform = 'translate3d(0,' + (-dist[0] / 2 * smooth((p - 0.2) / 0.62)).toFixed(1) + 'px,0)';
     if (sum !== last) {
       last = sum; sumEl.textContent = sum.toLocaleString('vi-VN') + 'đ';
       merge.classList.toggle('is-merged', sum === 507000);
