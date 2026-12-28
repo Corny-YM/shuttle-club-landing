@@ -8,6 +8,7 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, CanvasTexture, DoubleSide, SRGBColorSpace,
   DirectionalLight, HemisphereLight, RepeatWrapping, NeutralToneMapping, CatmullRomCurve3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const COURT = { w: 6.1, l: 13.4, net: 1.55 };
 // Sân sáng đèn và sân đêm: đổi theo giao diện của trang
@@ -20,6 +21,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Máy cảm ứng: giảm số điểm ảnh phải vẽ và cỡ ảnh nền sân
 const touch = matchMedia('(pointer: coarse)').matches;
 const MAX_DPR = touch ? 1.5 : 2;
+const GLIDE = 90; // ms, độ trễ khi quả cầu lướt theo cuộn
 const FLOOR_PX = touch ? 75 : 150; // điểm ảnh cho mỗi mét
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
 const ease = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -169,10 +171,21 @@ function makeShuttle() {
     g.add(t);
   });
   g.children.forEach((c) => { c.position.y -= 0.35; }); // xoay quanh giữa quả
-  const root = new Group();
-  root.add(g);
-  root.userData.body = g;
-  return root;
+  return weld(g);
+}
+
+// Gộp các mảnh cùng chất liệu thành một lưới: cả quả cầu chỉ còn vài lệnh vẽ
+function weld(root) {
+  root.updateMatrixWorld(true);
+  const parts = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!parts.has(o.material)) parts.set(o.material, []);
+    parts.get(o.material).push(o.geometry.clone().applyMatrix4(o.matrixWorld));
+  });
+  const g = new Group();
+  parts.forEach((geos, mat) => g.add(new Mesh(mergeGeometries(geos), mat)));
+  return g;
 }
 
 function makeShadow() {
@@ -206,15 +219,15 @@ if (court && bird) {
   back.background = new Color();
   back.fog = new Fog('#000', 9, 24);
   const net = makeNet(), lamps = makeLamps(), floors = {};
-  back.add(net, lamps);
+  const shadow = makeShadow();
+  back.add(net, lamps, shadow);
 
   const front = new Scene();
   const shuttle = makeShuttle();
-  const shadow = makeShadow();
   const key = new DirectionalLight('#ffffff', 2.6); key.position.set(-3, 6, 4);
   const rim = new DirectionalLight('#c4f3ab', 1.5); rim.position.set(4, 2, -5);
   const sky = new HemisphereLight('#f4fff6', '#1c7a4b', 1.15);
-  front.add(shuttle, shadow, key, rim, sky);
+  front.add(shuttle, key, rim, sky);
 
   function dress() {
     const name = look(), L = LOOKS[name];
@@ -264,7 +277,7 @@ if (court && bird) {
     const h = Math.max(shuttle.position.y, 0);
     shadow.position.set(shuttle.position.x, 0.01, shuttle.position.z);
     shadow.scale.setScalar(0.7 + h * 0.25);
-    shadow.material.opacity = cam.aspect < 0.9 ? 0 : 0.75 / (1 + h * 0.5); // màn dọc: bóng sẽ rơi lên điện thoại
+    shadow.material.opacity = cam.aspect < 0.9 ? 0 : 0.75 / (1 + h * 0.5); // màn dọc: điện thoại che mất chỗ bóng rơi
   }
 
   // Cú rơi cuối trang: chạm đúng vạch biên
@@ -296,7 +309,7 @@ if (court && bird) {
     back: el.querySelector('[data-layer="court"]'),
     front: el.querySelector('[data-layer="shuttle"]'),
     cam: new PerspectiveCamera(38, 1, 0.1, 60),
-    last: null, visible: false, intro: reduce ? 1 : 0, start: 0,
+    last: null, visible: false, p: null, intro: reduce ? 1 : 0, start: 0,
   }));
 
   function size(s) {
@@ -304,11 +317,38 @@ if (court && bird) {
     const dpr = Math.min(devicePixelRatio || 1, MAX_DPR);
     s.w = Math.round(r.width * dpr); s.h = Math.round(r.height * dpr);
     s.cam.aspect = s.w / s.h;
+    s.dpr = dpr;
+    // Lớp quả cầu chỉ cần một ô vừa quả lúc to nhất, không cần kín màn hình
+    let d = 0;
+    for (let i = 0; i <= 24; i++) { s.pose(s.cam, i / 24, 1); d = Math.max(d, reach(s)); }
+    s.box = Math.ceil(d * 2);
     s.last = null;
+  }
+
+  // Bán kính quả cầu trên màn hình, tính bằng điểm ảnh canvas (dư 20% cho méo phối cảnh)
+  function reach(s) {
+    const depth = v.copy(shuttle.position).applyMatrix4(s.cam.matrixWorldInverse).z;
+    return shuttle.scale.x * 0.66 * 1.2 * (s.h / 2) / (Math.max(-depth, 0.5) * Math.tan(s.cam.fov * Math.PI / 360));
+  }
+
+  // Dời ô theo quả cầu và chỉ vẽ phần khung hình nằm trong ô
+  function drawBird(s) {
+    v.copy(shuttle.position).project(s.cam);
+    const x = Math.round((v.x + 1) / 2 * s.w - s.box / 2), y = Math.round((1 - v.y) / 2 * s.h - s.box / 2);
+    s.cam.setViewOffset(s.w, s.h, x, y, s.box, s.box);
+    bird.domElement.style.transform = `translate3d(${x / s.dpr}px,${y / s.dpr}px,0)`;
+    bird.render(front, s.cam);
+    s.cam.clearViewOffset();
   }
 
   // Đưa hai canvas vào màn sắp vẽ; chỉ đổi kích thước khi thật sự khác
   let host = null;
+  const fit = (r, w, h) => {
+    const c = r.domElement;
+    if (c.width === w && c.height === h) return false;
+    r.setSize(w, h, false);
+    return true;
+  };
   function mount(s) {
     if (host !== s) {
       if (host) host.last = null;
@@ -316,9 +356,8 @@ if (court && bird) {
       s.front.after(bird.domElement);
       host = s;
     }
-    [court, bird].forEach((r) => {
-      if (r.domElement.width !== s.w || r.domElement.height !== s.h) r.setSize(s.w, s.h, false);
-    });
+    fit(court, s.w, s.h);
+    if (fit(bird, s.box, s.box)) bird.domElement.style.width = bird.domElement.style.height = `${s.box / s.dpr}px`;
   }
 
   function progress(s) {
@@ -329,6 +368,12 @@ if (court && bird) {
   function draw(s, now) {
     let p = progress(s);
     if (reduce) p = s.pose === closePose ? 1 : 0;
+    // Lướt theo vị trí cuộn thay vì bám cứng: ngón tay cuộn không đều, quả cầu vẫn bay đều
+    else if (s.p !== null) {
+      const next = s.p + (p - s.p) * (1 - Math.exp(-Math.min(now - s.at, 100) / GLIDE));
+      p = Math.abs(p - next) < 0.0005 ? p : next;
+    }
+    s.p = p; s.at = now;
     if (s.pose === heroPose && s.intro < 1) {
       s.start ||= now;
       const t = clamp01((now - s.start) / 1100);
@@ -341,7 +386,7 @@ if (court && bird) {
     s.pose(s.cam, p, s.intro);
     net.visible = s.pose === heroPose;
     court.render(back, s.cam);
-    bird.render(front, s.cam);
+    drawBird(s);
     s.el.classList.add('is-live');
   }
 
@@ -356,7 +401,11 @@ if (court && bird) {
 
   stages.forEach(size);
   const io = new IntersectionObserver((es) => {
-    es.forEach((e) => { stages.find((s) => s.el === e.target).visible = e.isIntersecting; });
+    es.forEach((e) => {
+      const s = stages.find((x) => x.el === e.target);
+      s.visible = e.isIntersecting;
+      if (!s.visible) s.p = null; // vào lại màn thì đặt đúng chỗ ngay
+    });
     wake();
   }, { rootMargin: '10%' });
   stages.forEach((s) => io.observe(s.el));
