@@ -106,6 +106,14 @@ html[data-theme="dark"] .theme__moon { opacity: 0; transform: rotate(60deg) scal
 @supports not selector(:popover-open) { .menu, .menu-btn { display: none !important; } }
 .menu a:hover { background: color-mix(in oklab, var(--sc-ink) 8%, transparent); }
 
+/* Khung ghim cao bằng màn hình lúc thanh địa chỉ đã thu lại (lvh), nếu không iOS lộ nền phía dưới.
+   --peek là phần bị thanh địa chỉ che khi nó hiện ra: nội dung cần đọc phải tránh phần này. */
+:root { --peek: 0px; }
+@supports (height: 100lvh) {
+  :root { --peek: calc(100lvh - 100svh); }
+  .sc-stage { height: 100lvh; }
+}
+
 /* ------------------------------------------------------------------ hero -- */
 .court { position: absolute; inset: 0; background: var(--hall) url(../img/court.webp) center / cover no-repeat; }
 html[data-theme="dark"] .court { background-blend-mode: soft-light; }
@@ -206,7 +214,7 @@ html[data-theme="dark"] .day__lines { stroke: var(--lime); opacity: .16; }
 
 /* ---------------------------------------------------------------- gộp nợ -- */
 .merge { background: var(--sc-canvas); }
-.merge__grid { height: 100%; padding-top: var(--bar); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; }
+.merge__grid { height: 100%; padding-block: var(--bar) var(--peek); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; }
 .merge__copy { display: grid; gap: 1.4rem; }
 .merge__book ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .debt, .debt-sum { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-radius: 18px; padding: .85rem 1.4rem; margin: 0; }
@@ -276,7 +284,7 @@ html[data-theme="dark"] .slip { filter: drop-shadow(0 18px 30px rgb(0 0 0 / .6))
 
 /* ------------------------------------------------------------------ rail -- */
 .more { --sc-ink: var(--band-ink); --sc-ink-soft: var(--band-soft); background: var(--band); color: var(--sc-ink); }
-.rail { height: 100%; align-items: center; gap: clamp(1.5rem, 3vw, 3rem); padding: var(--bar) var(--sc-gutter) 0; width: max-content; }
+.rail { height: 100%; align-items: center; gap: clamp(1.5rem, 3vw, 3rem); padding: var(--bar) var(--sc-gutter) var(--peek); width: max-content; }
 .rail__lead { width: min(80vw, 34rem); padding-right: 2vw; }
 .rail__lead p { margin: 1.2rem 0 0; max-width: 38ch; color: var(--sc-ink-soft); }
 .item { width: min(72vw, 19rem, 40vh); flex: none; }
@@ -366,7 +374,7 @@ html[data-theme="dark"] .slip { filter: drop-shadow(0 18px 30px rgb(0 0 0 / .6))
   .group { grid-template-columns: 1fr; } .group ul { gap: 1.1rem 1.2rem; }
   .start__path svg { display: none; } .start ol { grid-template-columns: 1fr; margin-top: 2rem; }
   .foot__grid { grid-template-columns: 1fr 1fr; } .foot__grid > div { grid-column: 1 / -1; }
-  .close__copy { top: auto; bottom: 5.5rem; translate: none; width: auto; right: var(--sc-gutter); }
+  .close__copy { top: auto; bottom: calc(5.5rem + var(--peek)); translate: none; width: auto; right: var(--sc-gutter); }
 }
 @media (max-width: 460px) { .bar__brand { font-size: 1rem; gap: .45rem; } .bar__end { gap: .15rem; } .bar .btn { padding-inline: .8rem; } .group ul { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
