@@ -1,6 +1,7 @@
 // Sân cầu và quả cầu 3D, dựng hoàn toàn bằng code (không tải model).
-// Một WebGLRenderer dùng chung vẽ ra các canvas 2D: lớp sân nằm sau chữ và điện thoại,
+// Mỗi lớp một WebGLRenderer vẽ thẳng lên canvas của nó: lớp sân nằm sau chữ và điện thoại,
 // lớp quả cầu nằm trước, nên quả cầu bay ngang qua mặt điện thoại được.
+// Hai canvas được chuyển sang màn đang hiện, không chép điểm ảnh qua canvas 2D.
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Color, Fog, Vector3, Quaternion,
   PlaneGeometry, SphereGeometry, CylinderGeometry, TorusGeometry, ShapeGeometry, Shape,
@@ -16,6 +17,10 @@ const LOOKS = {
 };
 const look = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Máy cảm ứng: giảm số điểm ảnh phải vẽ và cỡ ảnh nền sân
+const touch = matchMedia('(pointer: coarse)').matches;
+const MAX_DPR = touch ? 1.5 : 2;
+const FLOOR_PX = touch ? 75 : 150; // điểm ảnh cho mỗi mét
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
 const ease = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
 
@@ -25,22 +30,23 @@ function paint(w, h, draw) {
   draw(c.getContext('2d'), w, h);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = touch ? 4 : 8;
   return t;
 }
 
 function makeFloor(L0) {
   // 12 x 20 m, đúng tỉ lệ vạch sân cầu lông (vạch rộng 40 mm)
-  const W = 12, L = 20, S = 150;
+  const W = 12, L = 20, S = FLOOR_PX;
   const tex = paint(W * S, L * S, (g, w, h) => {
     g.fillStyle = L0.floor; g.fillRect(0, 0, w, h);
     const x = (m) => (m + W / 2) * S, z = (m) => (m + L / 2) * S;
     g.fillStyle = L0.court;
     g.fillRect(x(-COURT.w / 2 - 0.35), z(-COURT.l / 2 - 0.5), (COURT.w + 0.7) * S, (COURT.l + 1) * S);
     // Vân thảm
+    const dot = S / 50;
     for (let i = 0; i < 26000; i++) {
       g.fillStyle = i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)';
-      g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+      g.fillRect(Math.random() * w, Math.random() * h, dot, dot);
     }
     g.fillStyle = L0.line;
     const t = 0.05;
@@ -180,14 +186,21 @@ function makeShadow() {
   return m;
 }
 
-let renderer;
-try {
-  renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-} catch { /* Không có WebGL: CSS giữ nền sân tĩnh */ }
+function makeRenderer(alpha) {
+  const r = new WebGLRenderer({ antialias: true, alpha, powerPreference: 'low-power' });
+  r.toneMapping = NeutralToneMapping;
+  r.toneMappingExposure = 1.05;
+  r.domElement.setAttribute('aria-hidden', 'true');
+  return r;
+}
 
-if (renderer) {
-  renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
+let court, bird;
+try {
+  court = makeRenderer(false);
+  bird = makeRenderer(true);
+} catch { court?.dispose(); /* Không có WebGL: CSS giữ nền sân tĩnh */ }
+
+if (court && bird) {
 
   const back = new Scene();
   back.background = new Color();
@@ -288,18 +301,24 @@ if (renderer) {
 
   function size(s) {
     const r = s.el.getBoundingClientRect();
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, MAX_DPR);
     s.w = Math.round(r.width * dpr); s.h = Math.round(r.height * dpr);
-    [s.back, s.front].forEach((c) => { c.width = s.w; c.height = s.h; });
     s.cam.aspect = s.w / s.h;
     s.last = null;
   }
 
-  function blit(scene, s, canvas) {
-    renderer.render(scene, s.cam);
-    const g = canvas.getContext('2d');
-    g.clearRect(0, 0, s.w, s.h);
-    g.drawImage(renderer.domElement, 0, 0);
+  // Đưa hai canvas vào màn sắp vẽ; chỉ đổi kích thước khi thật sự khác
+  let host = null;
+  function mount(s) {
+    if (host !== s) {
+      if (host) host.last = null;
+      s.back.after(court.domElement);
+      s.front.after(bird.domElement);
+      host = s;
+    }
+    [court, bird].forEach((r) => {
+      if (r.domElement.width !== s.w || r.domElement.height !== s.h) r.setSize(s.w, s.h, false);
+    });
   }
 
   function progress(s) {
@@ -318,11 +337,11 @@ if (renderer) {
     const id = p.toFixed(4) + s.intro.toFixed(3);
     if (id === s.last) return;
     s.last = id;
-    renderer.setSize(s.w, s.h, false);
+    mount(s);
     s.pose(s.cam, p, s.intro);
     net.visible = s.pose === heroPose;
-    blit(back, s, s.back);
-    blit(front, s, s.front);
+    court.render(back, s.cam);
+    bird.render(front, s.cam);
     s.el.classList.add('is-live');
   }
 
@@ -341,6 +360,11 @@ if (renderer) {
     wake();
   }, { rootMargin: '10%' });
   stages.forEach((s) => io.observe(s.el));
+
+  // iOS có thể thu hồi WebGL khi trang nằm nền: vẽ lại khi được trả
+  [court, bird].forEach((r) => r.domElement.addEventListener('webglcontextrestored', () => {
+    stages.forEach((s) => { s.last = null; }); wake();
+  }));
 
   addEventListener('themechange', () => {
     dress();
